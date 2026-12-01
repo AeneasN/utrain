@@ -1,5 +1,7 @@
 # Trainer App
 
+[![CI](https://github.com/AeneasN/utrain/actions/workflows/ci.yml/badge.svg)](https://github.com/AeneasN/utrain/actions/workflows/ci.yml)
+
 A full-stack fitness training application with Spring Boot backend and React Native + Expo frontend.
 
 ## Project Structure
