@@ -3,6 +3,7 @@ package com.utrain.trainer_app.integration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -27,12 +29,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Boots the whole app, runs every Flyway migration, validates the JPA mappings against
  * the resulting schema, and drives the main user journeys through the HTTP API.
  *
- * Skipped automatically when Docker isn't available; always runs in CI.
+ * Locally, skipped when Docker isn't running. In CI (CI env var set) it is never skipped:
+ * a missing Docker daemon fails the build instead of silently passing.
  */
 @SpringBootTest(properties = "jwt.secret=integration-test-secret-not-used-anywhere-else-0123456789")
 @AutoConfigureMockMvc
-@Testcontainers(disabledWithoutDocker = true)
+@Testcontainers
+@EnabledIf(value = "dockerAvailableOrRunningInCi",
+        disabledReason = "Docker is not running; integration tests always run in CI")
 class TrainerAppIntegrationTest {
+
+    static boolean dockerAvailableOrRunningInCi() {
+        return System.getenv("CI") != null || DockerClientFactory.instance().isDockerAvailable();
+    }
 
     @Container
     @ServiceConnection

@@ -30,6 +30,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Docker info (used by Testcontainers)
+        run: docker version
+
       # `check` runs unit, web-layer and Testcontainers/PostgreSQL integration tests,
       # generates the JaCoCo report, and enforces the coverage threshold in build.gradle.
       - name: Test and verify coverage
