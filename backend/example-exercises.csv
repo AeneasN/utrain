@@ -1,0 +1,11 @@
+name,description,primary_muscle_groups,secondary_muscle_groups,difficulty,equipment,movement_pattern
+Bench Press,"Flat barbell press for the chest, performed lying on a bench",Chest,Front Delt|Triceps,Intermediate,Barbell,Horizontal Push
+Back Squat,"Barbell squat, bar resting on the upper back",Quads,Glutes|Hamstrings,Advanced,Barbell,Squat
+Deadlift,"Hip-hinge pull from the floor",Back,Glutes|Hamstrings|Traps,Advanced,Barbell,Hinge
+Pull Up,Bodyweight vertical pull from a bar,Back,Biceps|Forearm,Intermediate,Bodyweight,Vertical Pull
+Overhead Press,Standing barbell press overhead,Front Delt,Triceps|Side Delt,Intermediate,Barbell,Vertical Push
+Barbell Row,Bent-over barbell row,Back,Biceps|Rear Delt,Intermediate,Barbell,Horizontal Pull
+Bicep Curl,Standing dumbbell curl,Biceps,Forearm,Beginner,Dumbbell,
+Standing Calf Raise,Calf raise with bodyweight or loaded,Calves,,Beginner,Machine,
+Plank,Isometric core hold,Abs,,Beginner,Bodyweight,Anti Extension
+Leg Press,Machine leg press,11,9|12,1,4,5
