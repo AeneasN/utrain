@@ -43,3 +43,9 @@ out/
 .env
 .env.*
 !.env.example
+
+# Python (lambdas/)
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/

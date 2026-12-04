@@ -89,3 +89,24 @@ jobs:
 
       - run: npm ci
       - run: npx tsc --noEmit
+
+  lambda-workout-summary:
+    name: Lambda (workout summary) tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lambdas/workout_summary
+    steps:
+      - uses: actions/checkout@v4
+
+      # Match the Lambda runtime the function will be deployed on.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            lambdas/workout_summary/requirements.txt
+            lambdas/workout_summary/requirements-dev.txt
+
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -v tests
