@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars and fill in:  cp terraform.tfvars.example terraform.tfvars
+# terraform.tfvars is git-ignored: it holds the DB password.
+
+alarm_email = "you@example.com"
+
+# Must be reachable from AWS. The local Docker Postgres (localhost) is not.
+db_host     = "your-db-host.example.com"
+db_user     = "utrain_user"
+db_password = "change-me"
+
+# Optional overrides (defaults shown):
+# aws_region       = "eu-central-1"
+# schedule_enabled = false
+# force_fail       = false

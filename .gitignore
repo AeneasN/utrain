@@ -49,3 +49,13 @@ __pycache__/
 .pytest_cache/
 *.pyc
 .venv/
+build/
+dist/
+
+# Terraform (infra/terraform/). Commit .terraform.lock.hcl; never state or tfvars.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

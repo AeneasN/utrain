@@ -112,3 +112,67 @@ open build/reports/jacoco/test/html/index.html   # coverage report
 
 CI (`.github/workflows/ci.yml`) runs `./gradlew check` and a frontend type-check on every
 push and pull request, posts a coverage table to the run summary, and uploads the HTML reports.
+
+## Workout summary Lambda: deployment and alerting (Terraform)
+
+> **Status:** code only, not yet deployed. Needs an AWS account, the AWS CLI, Terraform, and a
+> database the Lambda can reach. The local Docker Postgres isn't reachable from AWS.
+
+`lambdas/workout_summary/` is a Python Lambda that builds yesterday's workout summaries.
+`infra/terraform/` defines everything it needs in AWS:
+
+| Resource | Purpose |
+|---|---|
+| IAM role + `AWSLambdaBasicExecutionRole` | Identity the Lambda runs as; may only write its own logs |
+| Lambda function (Python 3.12) | Runs `handler.lambda_handler` from the zip built by `build.sh` |
+| CloudWatch log group (14-day retention) | Where the Lambda's JSON logs go |
+| EventBridge rule (`cron(0 6 * * ? *)`, UTC) + permission | Invokes the Lambda daily. **Disabled by default** (`schedule_enabled`) |
+| SNS topic + email subscription | Delivers alarm notifications to `alarm_email` |
+| CloudWatch alarm on `AWS/Lambda` `Errors` | Fires when Sum of Errors ≥ 1 over 5 minutes, and emails again on recovery |
+
+### First deploy
+
+```bash
+brew install awscli terraform
+aws configure                          # access key for an IAM user (not root)
+
+./lambdas/workout_summary/build.sh     # -> lambdas/workout_summary/dist/workout_summary.zip
+
+cd infra/terraform
+cp terraform.tfvars.example terraform.tfvars   # fill in email + DB settings (git-ignored)
+terraform init
+terraform plan                         # read it: everything should be "to add"
+terraform apply
+```
+
+Then click **Confirm subscription** in the email from AWS Notifications. Until you do,
+the alarm fires but nobody is notified.
+
+Run `build.sh` again after changing the Lambda's code. `terraform plan` then shows only the
+function being updated. A plan that shows no changes means AWS matches the code.
+
+### Proving the alarm works
+
+```bash
+terraform apply -var force_fail=true   # sets FORCE_FAIL=true on the Lambda
+aws lambda invoke --function-name utrain-workout-summary /dev/stdout
+# -> "FunctionError": "Unhandled". Within ~5 minutes the alarm goes to ALARM and the email arrives.
+terraform apply                        # back to force_fail=false; an "OK" email follows
+```
+
+To find the failure: CloudWatch → Logs Insights → `/aws/lambda/utrain-workout-summary`:
+
+```
+fields @timestamp, error | filter event = "summary_failed" | sort @timestamp desc
+```
+
+### Known gaps / next steps
+
+- **Database reachability:** point `db_host` at a database AWS can reach (e.g. RDS) before
+  enabling the schedule, or every daily run fails and alarms.
+- **Secrets:** the DB password is a plain Lambda environment variable and sits in local
+  Terraform state. A later step is moving it to SSM Parameter Store / Secrets Manager.
+- **State:** stored locally in `infra/terraform/terraform.tfstate`. Move it to an S3 backend
+  before anyone else runs Terraform against the same account.
+
+CI runs `terraform fmt -check` and `terraform validate` on every push (no AWS credentials needed).

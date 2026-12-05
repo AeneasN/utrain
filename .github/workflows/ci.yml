@@ -110,3 +110,28 @@ jobs:
 
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m pytest -v tests
+
+  terraform:
+    name: Terraform fmt + validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # main.tf hashes the Lambda zip, so it has to exist for validate to pass.
+      - name: Build Lambda zip
+        run: ./lambdas/workout_summary/build.sh
+
+      - uses: hashicorp/setup-terraform@v3
+
+      # No AWS credentials needed: -backend=false skips state, validate checks syntax,
+      # types and references against the provider schema without calling AWS.
+      - name: Check
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -diff
+          terraform init -backend=false -input=false
+          terraform validate
