@@ -15,7 +15,7 @@ mkdir -p build dist
 
 python3 -m pip install --quiet --disable-pip-version-check --no-warn-conflicts \
   --requirement requirements.txt --target build
-cp handler.py db.py summary.py build/
+cp handler.py db.py summary.py sample_data.py sample_data.json build/
 
 # Bytecode caches are rebuilt by Lambda anyway; leave them out of the zip.
 find build -name '__pycache__' -type d -prune -exec rm -rf {} +

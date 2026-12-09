@@ -4,6 +4,9 @@ Run daily by an EventBridge schedule. The scheduled event carries no date, so th
 function summarizes yesterday (UTC). To summarize a specific day, invoke it by hand
 with {"date": "2026-12-02"}.
 
+DATA_SOURCE picks where workouts come from: "postgres" (default) or "sample", which reads
+the bundled sample_data.json so the function can run in AWS without a database.
+
 Logs are single-line JSON so CloudWatch Logs Insights can filter on fields, e.g.
     fields @timestamp, event, workouts | filter event = "summary_built"
 Only counts are logged, never workout contents.
@@ -16,6 +19,7 @@ import os
 import time
 
 import db
+import sample_data
 import summary
 
 
@@ -52,6 +56,20 @@ def _target_day(event):
     return dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=1)
 
 
+def _fetch(source, day):
+    """(workouts, previous_scores) for `day` from the configured data source."""
+    if source == "sample":
+        data = sample_data.load()
+        return sample_data.fetch_workouts(data, day), sample_data.fetch_previous_scores(data, day)
+    if source != "postgres":
+        raise ValueError(f"DATA_SOURCE must be 'postgres' or 'sample', got {source!r}")
+    conn = db.connect()
+    try:
+        return db.fetch_workouts(conn, day), db.fetch_previous_scores(conn, day)
+    finally:
+        conn.close()
+
+
 def lambda_handler(event, context):
     request_id = getattr(context, "aws_request_id", "local")
     ctx = {"request_id": request_id}
@@ -63,14 +81,10 @@ def lambda_handler(event, context):
             raise RuntimeError("FORCE_FAIL=true: failing on purpose to test the alarm")
 
         day = _target_day(event)
-        log.info("summary_started", extra={**ctx, "fields": {"date": day}})
+        source = os.environ.get("DATA_SOURCE", "postgres")
+        log.info("summary_started", extra={**ctx, "fields": {"date": day, "source": source}})
 
-        conn = db.connect()
-        try:
-            workouts = db.fetch_workouts(conn, day)
-            previous = db.fetch_previous_scores(conn, day)
-        finally:
-            conn.close()
+        workouts, previous = _fetch(source, day)
 
         posts, llm = summary.build_summaries(workouts, previous)
 

@@ -63,6 +63,7 @@ resource "aws_lambda_function" "workout_summary" {
 
   environment {
     variables = {
+      DATA_SOURCE       = var.data_source
       DB_HOST           = var.db_host
       DB_PORT           = tostring(var.db_port)
       POSTGRES_DB       = var.db_name

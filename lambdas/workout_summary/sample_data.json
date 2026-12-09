@@ -1,0 +1,44 @@
+{
+  "_comment": "Made-up workouts for running the Lambda in AWS without a database (DATA_SOURCE=sample). Invoke with {\"date\": \"2026-12-02\"} to summarize the richest day.",
+  "workouts": [
+    {
+      "workout_session_id": 1, "client_id": 1, "date": "2026-11-25", "session_name": "Lower A",
+      "entries": [
+        {"exercise_id": 1, "name": "Back Squat", "sets": 3, "reps": 5, "load": "95"},
+        {"exercise_id": 2, "name": "Romanian Deadlift", "sets": 3, "reps": 8, "load": "70"},
+        {"exercise_id": 3, "name": "Walking Lunge", "sets": 2, "reps": 12, "load": null}
+      ]
+    },
+    {
+      "workout_session_id": 2, "client_id": 2, "date": "2026-11-26", "session_name": "Upper A",
+      "entries": [
+        {"exercise_id": 4, "name": "Bench Press", "sets": 3, "reps": 6, "load": "60"},
+        {"exercise_id": 5, "name": "Pull-up", "sets": 3, "reps": 6, "load": null}
+      ]
+    },
+    {
+      "workout_session_id": 3, "client_id": 1, "date": "2026-11-28", "session_name": "Lower B",
+      "entries": [
+        {"exercise_id": 1, "name": "Back Squat", "sets": 3, "reps": 5, "load": "97.5"},
+        {"exercise_id": 2, "name": "Romanian Deadlift", "sets": 3, "reps": 8, "load": "75"}
+      ]
+    },
+    {
+      "workout_session_id": 4, "client_id": 1, "date": "2026-12-02", "session_name": "Lower A",
+      "entries": [
+        {"exercise_id": 1, "name": "Back Squat", "sets": 1, "reps": 5, "load": "100"},
+        {"exercise_id": 1, "name": "Back Squat", "sets": 2, "reps": 5, "load": "95"},
+        {"exercise_id": 2, "name": "Romanian Deadlift", "sets": 3, "reps": 8, "load": "72.5"},
+        {"exercise_id": 3, "name": "Walking Lunge", "sets": 2, "reps": 14, "load": null}
+      ]
+    },
+    {
+      "workout_session_id": 5, "client_id": 2, "date": "2026-12-02", "session_name": "Upper A",
+      "entries": [
+        {"exercise_id": 4, "name": "Bench Press", "sets": 3, "reps": 6, "load": "62.5"},
+        {"exercise_id": 5, "name": "Pull-up", "sets": 3, "reps": 5, "load": null},
+        {"exercise_id": 6, "name": "Overhead Press", "sets": 3, "reps": 8, "load": "30"}
+      ]
+    }
+  ]
+}
