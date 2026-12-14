@@ -1,21 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, ActivityIndicator } from 'react-native';
-import { YStack, XStack, Text, Button, Input } from 'tamagui';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from '../lib/api';
 import { EnumOptionDTO, Exercise, ExerciseSearchFilters, MuscleGroupDTO } from '../types';
 import { useDebounce } from '../hooks/useDebounce';
-
-const ACCENT = '#FF6E6E';
-const ACCENT_BORDER = '#FF2F00';
+import { palette, radius, space } from '../theme/palette';
+import { AppText, Banner, Chip } from './ui';
 
 interface ExerciseSearchPickerProps {
   /** IDs of exercises already selected for the current day. */
   selectedIds: number[];
-  /** Toggle an exercise into/out of the current day. */
-  onToggle: (exerciseId: number) => void;
+  /** Add an exercise to, or remove it from, the current day. */
+  onToggle: (exercise: Exercise) => void;
 }
 
-/** Single-select chip row that horizontally scrolls. Tapping the active chip clears it. */
+/** Single-select chip row that scrolls horizontally. Tapping the active chip clears it. */
 function FilterChips({
   label,
   options,
@@ -29,32 +28,17 @@ function FilterChips({
 }) {
   if (options.length === 0) return null;
   return (
-    <YStack gap="$1.5">
-      <Text fontSize="$2" color="$color11" fontWeight="600">
+    <View style={{ gap: space.xs }}>
+      <AppText kind="caption" color={palette.inkMuted}>
         {label}
-      </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <XStack gap="$2" paddingRight="$2">
-          {options.map((opt) => {
-            const active = value === opt.id;
-            return (
-              <Button
-                key={opt.id}
-                size="$2"
-                backgroundColor={active ? ACCENT : 'white'}
-                borderWidth={1}
-                borderColor={active ? ACCENT_BORDER : '$borderColor'}
-                onPress={() => onChange(active ? null : opt.id)}
-              >
-                <Text fontSize="$2" color="black" fontWeight={active ? '600' : '400'}>
-                  {opt.name}
-                </Text>
-              </Button>
-            );
-          })}
-        </XStack>
+      </AppText>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+        {options.map((opt) => {
+          const active = value === opt.id;
+          return <Chip key={opt.id} label={opt.name} selected={active} onPress={() => onChange(active ? null : opt.id)} />;
+        })}
       </ScrollView>
-    </YStack>
+    </View>
   );
 }
 
@@ -76,6 +60,7 @@ export default function ExerciseSearchPicker({ selectedIds, onToggle }: Exercise
   const [results, setResults] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
 
   // Load filter option lists once.
   useEffect(() => {
@@ -120,9 +105,7 @@ export default function ExerciseSearchPicker({ selectedIds, onToggle }: Exercise
         const data = await api.searchExercises(filters);
         if (!cancelled) setResults(data);
       } catch (e) {
-        if (!cancelled) {
-          setError("We couldn't load exercises. Check your connection and try again.");
-        }
+        if (!cancelled) setError("We couldn't load exercises. Check your connection and try again.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -130,21 +113,12 @@ export default function ExerciseSearchPicker({ selectedIds, onToggle }: Exercise
     return () => {
       cancelled = true;
     };
-  }, [debouncedQuery, muscleGroupId, difficulty, equipment, movementPattern]);
+  }, [debouncedQuery, muscleGroupId, difficulty, equipment, movementPattern, retryToken]);
 
   // id -> name maps so each result can show readable tags.
-  const equipmentById = useMemo(
-    () => new Map(equipmentOptions.map((o) => [o.id, o.name])),
-    [equipmentOptions]
-  );
-  const difficultyById = useMemo(
-    () => new Map(difficulties.map((o) => [o.id, o.name])),
-    [difficulties]
-  );
-  const movementById = useMemo(
-    () => new Map(movementPatterns.map((o) => [o.id, o.name])),
-    [movementPatterns]
-  );
+  const equipmentById = useMemo(() => new Map(equipmentOptions.map((o) => [o.id, o.name])), [equipmentOptions]);
+  const difficultyById = useMemo(() => new Map(difficulties.map((o) => [o.id, o.name])), [difficulties]);
+  const movementById = useMemo(() => new Map(movementPatterns.map((o) => [o.id, o.name])), [movementPatterns]);
 
   const activeFilterCount =
     (muscleGroupId != null ? 1 : 0) +
@@ -160,64 +134,59 @@ export default function ExerciseSearchPicker({ selectedIds, onToggle }: Exercise
   };
 
   return (
-    <YStack gap="$3">
-      {/* Name search — updates results as you type */}
-      <Input
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search exercises by name…"
-        borderColor="$borderColor"
-        color="black"
-        backgroundColor="white"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
+    <View style={{ gap: space.md }}>
+      <View style={styles.search}>
+        <Ionicons name="search" size={18} color={palette.inkMuted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search exercises by name"
+          placeholderTextColor={palette.inkMuted}
+          selectionColor={palette.ink}
+          accessibilityLabel="Search exercises by name"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          style={styles.searchInput}
+        />
+      </View>
 
-      <XStack gap="$2" alignItems="center">
-        <Button
-          size="$2"
-          backgroundColor={showFilters || activeFilterCount > 0 ? ACCENT : 'white'}
-          borderWidth={1}
-          borderColor={showFilters || activeFilterCount > 0 ? ACCENT_BORDER : '$borderColor'}
+      <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
+        <Chip
+          label={`Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
+          selected={showFilters || activeFilterCount > 0}
           onPress={() => setShowFilters((s) => !s)}
-        >
-          <Text fontSize="$2" color="black" fontWeight="600">
-            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-          </Text>
-        </Button>
-        {activeFilterCount > 0 && (
-          <Button size="$2" unstyled onPress={clearFilters} paddingHorizontal="$2">
-            <Text fontSize="$2" color={ACCENT_BORDER} fontWeight="600">
-              Clear
-            </Text>
-          </Button>
-        )}
-      </XStack>
+        />
+        {activeFilterCount > 0 ? (
+          <Pressable onPress={clearFilters} accessibilityRole="button" hitSlop={8} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: space.sm }}>
+            <AppText kind="label" style={{ textDecorationLine: 'underline' }}>
+              Clear filters
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
 
-      {showFilters && (
-        <YStack gap="$3" padding="$3" backgroundColor="$background" borderRadius="$4">
+      {showFilters ? (
+        <View style={{ gap: space.md }}>
           <FilterChips label="Muscle group" options={muscleGroups} value={muscleGroupId} onChange={setMuscleGroupId} />
           <FilterChips label="Equipment" options={equipmentOptions} value={equipment} onChange={setEquipment} />
           <FilterChips label="Difficulty" options={difficulties} value={difficulty} onChange={setDifficulty} />
           <FilterChips label="Movement pattern" options={movementPatterns} value={movementPattern} onChange={setMovementPattern} />
-        </YStack>
-      )}
+        </View>
+      ) : null}
 
-      {/* Results */}
       {loading ? (
-        <XStack padding="$4" justifyContent="center">
-          <ActivityIndicator color={ACCENT_BORDER} />
-        </XStack>
+        <View style={{ padding: space.lg, alignItems: 'center' }}>
+          <ActivityIndicator color={palette.ink} />
+        </View>
       ) : error ? (
-        <Text fontSize="$3" color="red" textAlign="center" padding="$2">
-          {error}
-        </Text>
+        <Banner tone="error" message={error} actionLabel="Retry" onAction={() => setRetryToken((t) => t + 1)} />
       ) : results.length === 0 ? (
-        <Text fontSize="$3" color="$color11" textAlign="center" padding="$4">
-          No exercises match your search.
-        </Text>
+        <AppText kind="body" color={palette.inkMuted} style={{ textAlign: 'center', padding: space.lg }}>
+          No exercises match. Try a shorter name or fewer filters.
+        </AppText>
       ) : (
-        <YStack gap="$2">
+        <View style={{ gap: space.sm }}>
           {results.map((exercise) => {
             const isSelected = selectedIds.includes(exercise.id);
             const tags = [
@@ -227,36 +196,57 @@ export default function ExerciseSearchPicker({ selectedIds, onToggle }: Exercise
             ].filter(Boolean) as string[];
 
             return (
-              <Button
+              <Pressable
                 key={exercise.id}
-                size="$4"
-                height="auto"
-                paddingVertical="$3"
-                backgroundColor={isSelected ? ACCENT : 'white'}
-                borderWidth={4}
-                borderColor={isSelected ? ACCENT_BORDER : 'transparent'}
-                onPress={() => onToggle(exercise.id)}
+                onPress={() => onToggle(exercise)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected }}
+                accessibilityLabel={exercise.name}
+                accessibilityHint={isSelected ? 'Removes it from this day' : 'Adds it to this day'}
+                style={({ pressed }) => [styles.result, isSelected && styles.resultSelected, pressed && { opacity: 0.85 }]}
               >
-                <YStack alignItems="flex-start" gap="$1" width="100%">
-                  <Text fontSize="$4" fontWeight={isSelected ? '600' : '400'} color="black">
-                    {exercise.name}
-                  </Text>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText kind="headline">{exercise.name}</AppText>
                   {exercise.description ? (
-                    <Text fontSize="$3" color="black" opacity={0.7}>
+                    <AppText kind="caption" color={isSelected ? palette.inkMuted : palette.inkOnSurface} numberOfLines={2}>
                       {exercise.description}
-                    </Text>
+                    </AppText>
                   ) : null}
                   {tags.length > 0 ? (
-                    <Text fontSize="$2" color="$color11">
-                      {tags.join('  •  ')}
-                    </Text>
+                    <AppText kind="caption" color={isSelected ? palette.inkMuted : palette.inkOnSurface}>
+                      {tags.join(' · ')}
+                    </AppText>
                   ) : null}
-                </YStack>
-              </Button>
+                </View>
+                <Ionicons name={isSelected ? 'checkmark-circle' : 'add-circle-outline'} size={26} color={palette.ink} />
+              </Pressable>
             );
           })}
-        </YStack>
+        </View>
       )}
-    </YStack>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: palette.accent,
+    borderRadius: radius.sm,
+    paddingHorizontal: space.md,
+    minHeight: 48,
+  },
+  searchInput: { flex: 1, fontSize: 16, color: palette.ink, minHeight: 48 },
+  result: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: palette.surface,
+    borderRadius: radius.md,
+    padding: space.md,
+    minHeight: 56,
+  },
+  resultSelected: { backgroundColor: palette.accent },
+});

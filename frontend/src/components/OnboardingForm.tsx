@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
-import { YStack, XStack, Text, Button, ScrollView } from 'tamagui';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
 import { MuscleGroupDTO } from '../types';
+import { palette, space } from '../theme/palette';
+import { AppText, Banner, Button, Chip, Sheet } from './ui';
 
 interface OnboardingFormProps {
   onComplete: (data: OnboardingData) => void;
   onSkip: () => void;
-  isModal?: boolean; // If true, render as modal overlay; if false, render as full screen
+  /** Render as a sheet over the app instead of a full screen. */
+  isModal?: boolean;
 }
 
 export interface OnboardingData {
@@ -22,11 +26,7 @@ const EXPERIENCE_LEVELS = [
   { value: 'experienced', label: 'Experienced (2+ years)' },
 ] as const;
 
-const GOALS = [
-  'Build Size',
-  'Get Defined',
-  'Increase Health',
-] as const;
+const GOALS = ['Build Size', 'Get Defined', 'Increase Health'] as const;
 
 const EXERCISE_TYPES = [
   'Free Weights',
@@ -39,272 +39,186 @@ const EXERCISE_TYPES = [
   'Olympic Lifting',
 ] as const;
 
+const MAX_TARGETS = 3;
+
+function Question({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      <View style={{ gap: 2 }}>
+        <AppText kind="headline" accessibilityRole="header">
+          {title}
+        </AppText>
+        {hint ? (
+          <AppText kind="caption" color={palette.inkMuted}>
+            {hint}
+          </AppText>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
 export default function OnboardingForm({ onComplete, onSkip, isModal = false }: OnboardingFormProps) {
-  const [experienceLevel, setExperienceLevel] = useState<'novice' | 'intermediate' | 'experienced' | null>(null);
+  const insets = useSafeAreaInsets();
+  const [experienceLevel, setExperienceLevel] = useState<OnboardingData['experienceLevel'] | null>(null);
   const [goals, setGoals] = useState<string[]>([]);
   const [exerciseExperience, setExerciseExperience] = useState<string[]>([]);
   const [targetMuscleGroups, setTargetMuscleGroups] = useState<number[]>([]);
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroupDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  const [groupsError, setGroupsError] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  React.useEffect(() => {
-    loadMuscleGroups();
-  }, []);
-
   const loadMuscleGroups = async () => {
+    setLoading(true);
+    setGroupsError(false);
     try {
-      const groups = await api.getAllMuscleGroups();
-      setMuscleGroups(groups);
+      setMuscleGroups(await api.getAllMuscleGroups());
     } catch (err) {
       console.error('Error loading muscle groups:', err);
-      setError('Failed to load muscle groups');
+      setGroupsError(true);
     } finally {
       setLoading(false);
     }
   };
 
-  const toggleGoal = (goal: string) => {
-    setGoals(prev =>
-      prev.includes(goal) ? prev.filter(g => g !== goal) : [...prev, goal]
-    );
-  };
+  useEffect(() => {
+    loadMuscleGroups();
+  }, []);
 
-  const toggleExerciseType = (type: string) => {
-    setExerciseExperience(prev =>
-      prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
-    );
-  };
+  const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
-  const toggleMuscleGroup = (groupId: number) => {
-    setTargetMuscleGroups(prev => {
-      if (prev.includes(groupId)) {
-        return prev.filter(id => id !== groupId);
-      } else if (prev.length < 3) {
-        return [...prev, groupId];
-      }
-      return prev; // Max 3 selected
-    });
-  };
+  const toggleMuscleGroup = (id: number) =>
+    setTargetMuscleGroups((prev) =>
+      prev.includes(id) ? prev.filter((g) => g !== id) : prev.length < MAX_TARGETS ? [...prev, id] : prev
+    );
 
   const handleSubmit = () => {
-    // Validation
-    if (!experienceLevel) {
-      setError('Please select your experience level');
-      return;
-    }
-    if (goals.length === 0) {
-      setError('Please select at least one goal');
-      return;
-    }
-    if (exerciseExperience.length === 0) {
-      setError('Please select at least one exercise type you have experience with');
-      return;
-    }
-    if (targetMuscleGroups.length === 0 || targetMuscleGroups.length > 3) {
-      setError('Please select 1-3 target muscle groups');
-      return;
-    }
-
+    if (!experienceLevel) return setError('Pick your experience level.');
+    if (goals.length === 0) return setError('Pick at least one goal.');
+    if (exerciseExperience.length === 0) return setError('Pick at least one kind of exercise you have done.');
+    if (targetMuscleGroups.length === 0) return setError('Pick one to three target muscle groups.');
     setError(null);
-    const data: OnboardingData = {
-      experienceLevel,
-      goals,
-      exerciseExperience,
-      targetMuscleGroups,
-    };
-    onComplete(data);
+    onComplete({ experienceLevel, goals, exerciseExperience, targetMuscleGroups });
   };
 
-  const formContent = (
-    <YStack 
-      flex={1} 
-      padding="$3" 
-      gap="$3" 
-      maxWidth={800} 
-      alignSelf="center" 
-      width="100%"
-      backgroundColor={isModal ? "white" : "$background"}
-      borderRadius={isModal ? "$4" : 0}
-      margin={isModal ? "$4" : 0}
-      maxHeight={isModal ? "90%" : "100%"}
-    >
-      <YStack gap="$1" alignItems="center" marginBottom="$2">
-        <Text fontSize="$7" fontWeight="bold" color="black">
-          Welcome!
-        </Text>
-        <Text fontSize="$4" color="black" textAlign="center">
-          Let's get to know you better to personalize your experience
-        </Text>
-      </YStack>
+  const questions = (
+    <>
+      {!isModal ? (
+        <View style={{ gap: space.xs }}>
+          <AppText kind="display" accessibilityRole="header">
+            Welcome
+          </AppText>
+          <AppText kind="body" color={palette.inkMuted}>
+            Four quick questions about how you train. You can skip and finish later from Home.
+          </AppText>
+        </View>
+      ) : null}
 
-        {/* Experience Level */}
-        <YStack gap="$2">
-          <Text fontSize="$5" fontWeight="600" color="black">
-            Describe your experience level with exercise?
-          </Text>
-          <YStack gap="$1.5">
-            {EXPERIENCE_LEVELS.map((level) => (
-              <Button
-                key={level.value}
-                size="$4"
-                backgroundColor={experienceLevel === level.value ? '#FF6E6E' : 'white'}
-                onPress={() => setExperienceLevel(level.value)}
-                borderWidth={4}
-                borderColor={experienceLevel === level.value ? '#FF2F00' : 'transparent'}
-              >
-                <Text fontSize="$3" fontWeight={experienceLevel === level.value ? '600' : '400'} color="black">
-                  {level.label}
-                </Text>
-              </Button>
-            ))}
-          </YStack>
-        </YStack>
+      <Question title="How experienced are you?">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {EXPERIENCE_LEVELS.map((level) => (
+            <Chip
+              key={level.value}
+              label={level.label}
+              selected={experienceLevel === level.value}
+              onPress={() => setExperienceLevel(level.value)}
+            />
+          ))}
+        </View>
+      </Question>
 
-        {/* Goals */}
-        <YStack gap="$2">
-          <Text fontSize="$5" fontWeight="600" color="black">
-            What are your goals? (Select at least 1)
-          </Text>
-          <XStack flexWrap="wrap" gap="$1.5">
-            {GOALS.map((goal) => {
-              const isSelected = goals.includes(goal);
+      <Question title="What are your goals?" hint="Pick at least one.">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {GOALS.map((g) => (
+            <Chip key={g} label={g} selected={goals.includes(g)} onPress={() => setGoals((p) => toggle(p, g))} />
+          ))}
+        </View>
+      </Question>
+
+      <Question title="What kinds of exercise have you done?" hint="Pick at least one.">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {EXERCISE_TYPES.map((t) => (
+            <Chip
+              key={t}
+              label={t}
+              selected={exerciseExperience.includes(t)}
+              onPress={() => setExerciseExperience((p) => toggle(p, t))}
+            />
+          ))}
+        </View>
+      </Question>
+
+      <Question title="Any target muscle groups?" hint={`Pick one to three (${targetMuscleGroups.length}/${MAX_TARGETS}).`}>
+        {loading ? (
+          <ActivityIndicator color={palette.ink} style={{ alignSelf: 'flex-start' }} />
+        ) : groupsError ? (
+          <Banner tone="error" message="We couldn't load muscle groups." actionLabel="Retry" onAction={loadMuscleGroups} />
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {muscleGroups.map((mg) => {
+              const selected = targetMuscleGroups.includes(mg.id);
               return (
-                <Button
-                  key={goal}
-                  size="$3"
-                  backgroundColor={isSelected ? '#FF6E6E' : 'white'}
-                  onPress={() => toggleGoal(goal)}
-                  borderWidth={4}
-                  borderColor={isSelected ? '#FF2F00' : 'transparent'}
-                >
-                  <Text fontSize="$3" fontWeight={isSelected ? '600' : '400'} color="black">
-                    {goal}
-                  </Text>
-                </Button>
+                <Chip
+                  key={mg.id}
+                  label={mg.name}
+                  selected={selected}
+                  disabled={!selected && targetMuscleGroups.length >= MAX_TARGETS}
+                  onPress={() => toggleMuscleGroup(mg.id)}
+                />
               );
             })}
-          </XStack>
-        </YStack>
-
-        {/* Exercise Experience */}
-        <YStack gap="$2">
-          <Text fontSize="$5" fontWeight="600" color="black">
-            With what kinds of exercise do you have experience? (Select at least 1)
-          </Text>
-          <XStack flexWrap="wrap" gap="$1.5">
-            {EXERCISE_TYPES.map((type) => {
-              const isSelected = exerciseExperience.includes(type);
-              return (
-                <Button
-                  key={type}
-                  size="$3"
-                  backgroundColor={isSelected ? '#FF6E6E' : 'white'}
-                  onPress={() => toggleExerciseType(type)}
-                  borderWidth={4}
-                  borderColor={isSelected ? '#FF2F00' : 'transparent'}
-                >
-                  <Text fontSize="$3" fontWeight={isSelected ? '600' : '400'} color="black">
-                    {type}
-                  </Text>
-                </Button>
-              );
-            })}
-          </XStack>
-        </YStack>
-
-        {/* Target Muscle Groups */}
-        <YStack gap="$2">
-          <Text fontSize="$5" fontWeight="600" color="black">
-            Do you have any target muscle groups? (Select 1-3)
-          </Text>
-          {loading ? (
-            <Text fontSize="$3" color="black">Loading muscle groups...</Text>
-          ) : (
-            <XStack flexWrap="wrap" gap="$1.5">
-              {muscleGroups.map((mg) => {
-                const isSelected = targetMuscleGroups.includes(mg.id);
-                const isDisabled = !isSelected && targetMuscleGroups.length >= 3;
-                return (
-                  <Button
-                    key={mg.id}
-                    size="$3"
-                    backgroundColor={isSelected ? '#FF6E6E' : 'white'}
-                    onPress={() => toggleMuscleGroup(mg.id)}
-                    disabled={isDisabled}
-                    borderWidth={4}
-                    borderColor={isSelected ? '#FF2F00' : 'transparent'}
-                    opacity={isDisabled ? 0.5 : 1}
-                  >
-                    <Text fontSize="$3" fontWeight={isSelected ? '600' : '400'} color="black">
-                      {mg.name}
-                    </Text>
-                  </Button>
-                );
-              })}
-            </XStack>
-          )}
-        </YStack>
-
-        {error && (
-          <Text fontSize="$3" color="red" textAlign="center" marginTop="$1">
-            {error}
-          </Text>
+          </View>
         )}
+      </Question>
 
-        <XStack gap="$2" marginTop="$2">
-          <Button
-            size="$4"
-            backgroundColor="white"
-            borderWidth={1}
-            borderColor="$borderColor"
-            onPress={onSkip}
-            flex={1}
-          >
-            <Text fontSize="$4" fontWeight="600" color="black">
-              Fill it out later
-            </Text>
-          </Button>
-          <Button
-            size="$4"
-            backgroundColor="#FF6E6E"
-            onPress={handleSubmit}
-            borderWidth={4}
-            borderColor="transparent"
-            flex={1}
-          >
-            <Text fontSize="$4" fontWeight="600" color="black">
-              Complete Setup
-            </Text>
-          </Button>
-        </XStack>
-      </YStack>
+      {error ? <Banner tone="error" message={error} /> : null}
+    </>
+  );
+
+  const actions = (
+    <>
+      <Button label="Fill it out later" variant="secondary" onPress={onSkip} style={{ flex: 1 }} />
+      <Button label="Finish setup" onPress={handleSubmit} style={{ flex: 1 }} />
+    </>
   );
 
   if (isModal) {
     return (
-      <YStack
-        position="absolute"
-        top={0}
-        left={0}
-        right={0}
-        bottom={0}
-        backgroundColor="rgba(0, 0, 0, 0.5)"
-        justifyContent="center"
-        alignItems="center"
-        zIndex={1000}
-      >
-        <ScrollView maxHeight="90%" width="100%" maxWidth={800}>
-          {formContent}
-        </ScrollView>
-      </YStack>
+      <Sheet visible title="Set up your profile" onClose={onSkip} footer={actions}>
+        {questions}
+      </Sheet>
     );
   }
 
   return (
-    <ScrollView flex={1} backgroundColor="$background">
-      {formContent}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: palette.canvas }}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + space.xl }]}
+      >
+        {questions}
+      </ScrollView>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>{actions}</View>
+    </View>
   );
 }
 
+const styles = StyleSheet.create({
+  content: {
+    padding: space.lg,
+    gap: space.xl,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+  },
+  footer: {
+    flexDirection: 'row',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+  },
+});
