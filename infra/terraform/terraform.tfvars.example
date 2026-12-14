@@ -4,7 +4,7 @@
 alarm_email = "you@example.com"
 
 # Optional overrides (defaults shown):
-# aws_region       = "eu-central-1"
+# aws_region       = "eu-central-1"  # must be a Region your account allows
 # data_source      = "sample"   # "postgres" to read a real database instead
 # schedule_enabled = false
 # force_fail       = false

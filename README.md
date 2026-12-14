@@ -115,8 +115,9 @@ push and pull request, posts a coverage table to the run summary, and uploads th
 
 ## Workout summary Lambda: deployment and alerting (Terraform)
 
-> **Status:** code only, not yet deployed. Needs an AWS account, the AWS CLI, Terraform, and a
-> database the Lambda can reach. The local Docker Postgres isn't reachable from AWS.
+> **Status:** deployed and the alarm proven end to end, reading bundled sample data
+> (`data_source = "sample"`). Real data needs a database AWS can reach: the local Docker
+> Postgres isn't.
 
 `lambdas/workout_summary/` is a Python Lambda that builds yesterday's workout summaries.
 `infra/terraform/` defines everything it needs in AWS:
@@ -134,16 +135,27 @@ push and pull request, posts a coverage table to the run summary, and uploads th
 
 ```bash
 brew install awscli terraform
-aws configure                          # access key for an IAM user (not root)
+aws login --profile utrain --region us-east-2   # browser sign-in; short-lived credentials, no access key
+export AWS_PROFILE=utrain                       # Terraform and the commands below use this profile
 
 ./lambdas/workout_summary/build.sh     # -> lambdas/workout_summary/dist/workout_summary.zip
 
 cd infra/terraform
-cp terraform.tfvars.example terraform.tfvars   # fill in email + DB settings (git-ignored)
+cp terraform.tfvars.example terraform.tfvars   # fill in email, region (+ DB settings) (git-ignored)
 terraform init
 terraform plan                         # read it: everything should be "to add"
 terraform apply
 ```
+
+`aws login` credentials expire after a while; when commands start failing with an expired-token
+error, run `aws login --profile utrain` again. (An IAM user's access key via `aws configure`
+also works, but it is a long-lived secret on disk.)
+
+**Region:** set `aws_region` in `terraform.tfvars` to a Region your account may use. Accounts
+from AWS's newer project-based sign-up can be limited to certain Regions by a service control
+policy: then `terraform apply` fails with "explicit deny in a service control policy". To check a
+Region before deploying, create and delete something small there, e.g.
+`aws sns delete-topic --topic-arn "$(aws sns create-topic --name test --region <region> --query TopicArn --output text)" --region <region>`.
 
 Then click **Confirm subscription** in the email from AWS Notifications. Until you do,
 the alarm fires but nobody is notified.
@@ -165,6 +177,16 @@ To find the failure: CloudWatch → Logs Insights → `/aws/lambda/utrain-workou
 ```
 fields @timestamp, error | filter event = "summary_failed" | sort @timestamp desc
 ```
+
+To check a normal run, invoke with a date the sample data covers (it has 2026-11-25 to
+2026-12-02; the default "yesterday" usually returns empty lists):
+
+```bash
+aws lambda invoke --function-name utrain-workout-summary \
+  --cli-binary-format raw-in-base64-out --payload '{"date": "2026-12-02"}' /dev/stdout
+```
+
+To tear everything down: `terraform destroy`.
 
 ### Known gaps / next steps
 
