@@ -167,6 +167,63 @@ class TrainerAppIntegrationTest {
     }
 
     @Test
+    void removingAnExerciseDeletesIt_andClientsWithAProgramCanStillSignIn() throws Exception {
+        String trainer = register("TRAINER");
+        mockMvc.perform(multipart("/api/exercises/upload")
+                        .file(new MockMultipartFile("file", "e.csv", "text/csv", """
+                                name,primary_muscle_groups,secondary_muscle_groups,equipment
+                                Removal Press,Chest,,Barbell
+                                """.getBytes()))
+                        .header(HttpHeaders.AUTHORIZATION, trainer))
+                .andExpect(status().isOk());
+
+        String email = "removal-" + UUID.randomUUID() + "@example.com";
+        String client = "Bearer " + json(mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"R\",\"email\":\"%s\",\"role\":\"CLIENT\",\"password\":\"Right123!\"}".formatted(email)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).get("token").asText();
+
+        int exerciseId = json(mockMvc.perform(get("/api/exercises").param("search", "removal press")
+                        .header(HttpHeaders.AUTHORIZATION, client))
+                .andReturn().getResponse().getContentAsString()).get(0).get("id").asInt();
+        int programId = json(mockMvc.perform(post("/api/programs")
+                        .header(HttpHeaders.AUTHORIZATION, client)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"One day\",\"numberOfDays\":1}"))
+                .andReturn().getResponse().getContentAsString()).get("id").asInt();
+        int day = json(mockMvc.perform(get("/api/programs/{id}/sessions", programId)
+                        .header(HttpHeaders.AUTHORIZATION, client))
+                .andReturn().getResponse().getContentAsString()).get(0).get("id").asInt();
+        mockMvc.perform(put("/api/programs/{id}/active", programId).header(HttpHeaders.AUTHORIZATION, client))
+                .andExpect(status().is2xxSuccessful());
+        mockMvc.perform(post("/api/sessions/{id}/exercises", day)
+                        .header(HttpHeaders.AUTHORIZATION, client)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"exerciseId\":%d,\"sets\":3,\"reps\":10}".formatted(exerciseId)))
+                .andExpect(status().isCreated());
+
+        int instanceId = json(mockMvc.perform(get("/api/sessions/{id}", day).header(HttpHeaders.AUTHORIZATION, client))
+                .andReturn().getResponse().getContentAsString()).get("exercises").get(0).get("exerciseInstanceId").asInt();
+        mockMvc.perform(delete("/api/sessions/{s}/exercise-instances/{i}", day, instanceId)
+                        .header(HttpHeaders.AUTHORIZATION, client))
+                .andExpect(status().isNoContent());
+
+        // The instance is really gone, not just reported as deleted.
+        mockMvc.perform(get("/api/sessions/{id}", day).header(HttpHeaders.AUTHORIZATION, client))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercises.length()").value(0));
+
+        // Once a client row exists, the auth response must still be valid, finite JSON.
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"Right123!\"}".formatted(email)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.email").value(email))
+                .andExpect(jsonPath("$.user.clientsAsUser").doesNotExist());
+    }
+
+    @Test
     void loginWithWrongPasswordIsRejected() throws Exception {
         String email = "login-" + UUID.randomUUID() + "@example.com";
         mockMvc.perform(post("/api/auth/register")

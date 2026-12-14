@@ -38,10 +38,13 @@ public class User {
     @Column(name = "created_at")
     private LocalDateTime createdAt;
     
-    // Relationships
+    // Relationships. Hidden from JSON: Client points back at User, so serializing
+    // these loops forever and breaks the auth response once a client row exists.
+    @JsonIgnore
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Client> clientsAsUser;
     
+    @JsonIgnore
     @OneToMany(mappedBy = "trainer", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Client> clientsAsTrainer;
     

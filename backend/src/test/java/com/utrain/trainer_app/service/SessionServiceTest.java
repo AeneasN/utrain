@@ -371,7 +371,7 @@ class SessionServiceTest {
 
             assertThatThrownBy(() -> sessionService.deleteExerciseInstance(100, 9))
                     .hasMessageContaining("does not belong to this session");
-            verify(exerciseInstanceRepository, never()).deleteById(any());
+            verify(exerciseInstanceRepository, never()).deleteInstanceById(any());
         }
 
         @Test
@@ -381,7 +381,7 @@ class SessionServiceTest {
 
             sessionService.deleteExerciseInstance(100, 9);
 
-            verify(exerciseInstanceRepository).deleteById(eq(9));
+            verify(exerciseInstanceRepository).deleteInstanceById(eq(9));
         }
     }
 }

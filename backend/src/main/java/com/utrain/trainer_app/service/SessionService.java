@@ -341,7 +341,7 @@ public class SessionService {
         if (!instance.getSessionId().equals(sessionId)) {
             throw new RuntimeException("Exercise instance does not belong to this session");
         }
-        exerciseInstanceRepository.deleteById(exerciseInstanceId);
+        exerciseInstanceRepository.deleteInstanceById(exerciseInstanceId);
     }
 }
 
